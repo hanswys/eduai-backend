@@ -4,9 +4,10 @@ from typing import Optional
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
-import google.generativeai as genai
 from dotenv import load_dotenv
 from PIL import Image
+from google.genai import types
+from google import genai
 
 # Load environment variables
 load_dotenv()
@@ -17,10 +18,10 @@ GENAI_API_KEY = os.getenv("GOOGLE_API_KEY")
 if not GENAI_API_KEY:
     raise ValueError("GOOGLE_API_KEY not found in .env file")
 
-genai.configure(api_key=GENAI_API_KEY)
 
+PRO_MODEL_ID = "gemini-3-pro-image-preview"
 # We use 1.5 Flash because it is fast and supports images (Multimodal)
-model = genai.GenerativeModel('gemini-1.5-flash')
+client = genai.Client(api_key="YOUR_API_KEY")
 
 app = FastAPI()
 
@@ -49,70 +50,69 @@ def health_check():
 
 @app.post("/api/visual-notes")
 async def generate_visual_notes(request: TextRequest):
-    """
-    1. Analyzes the user's transcript.
-    2. Extracts a precise keyword for a diagram.
-    3. Returns a dynamic Unsplash URL based on that keyword.
-    """
-    try:
-        # Ask Gemini to extract a visualizable concept
-        prompt = f"""
-        Analyze the following educational notes and identify the SINGLE most important 
-        physical object or concept that can be visualized. 
-        Return ONLY the keyword (e.g., "DNA Structure", "Solar System", "Ancient Rome").
+    print(request)
+    # """
+    # 1. Analyzes the user's transcript.
+    # 2. Extracts a precise keyword for a diagram.
+    # 3. Returns a dynamic Unsplash URL based on that keyword.
+    # """
+    # try:
+    #     # Ask Gemini to extract a visualizable concept
+    #     prompt = f"""
+    #     Analyze the following transcript and create an image that maps all the key ideas together.
+    #     Transcript: {request.text[:1000]}
+    #     """
         
-        Notes: {request.text[:1000]}
-        """
+    #     response = model.generate_content(prompt)
+    #     keyword = response.text.strip()
         
-        response = model.generate_content(prompt)
-        keyword = response.text.strip()
+    #     # Sanitize keyword for URL
+    #     clean_keyword = keyword.replace(" ", "-").replace('"', '')
         
-        # Sanitize keyword for URL
-        clean_keyword = keyword.replace(" ", "-").replace('"', '')
+    #     # Construct a dynamic image URL (Unsplash Source API)
+    #     # In a production app, you might use DALL-E 3 or Stable Diffusion here to generate pixels.
+    #     image_url = f"https://source.unsplash.com/1000x600/?{clean_keyword}"
         
-        # Construct a dynamic image URL (Unsplash Source API)
-        # In a production app, you might use DALL-E 3 or Stable Diffusion here to generate pixels.
-        image_url = f"https://source.unsplash.com/1000x600/?{clean_keyword}"
-        
-        # Note: Unsplash source is being deprecated, so we use a direct search format or placeholder
-        # For stability in this demo, we return a high-quality image based on the query
-        final_url = f"https://image.pollinations.ai/prompt/{clean_keyword}%20educational%20diagram%20clean%20white%20background"
+    #     # Note: Unsplash source is being deprecated, so we use a direct search format or placeholder
+    #     # For stability in this demo, we return a high-quality image based on the query
+    #     final_url = f"https://image.pollinations.ai/prompt/{clean_keyword}%20educational%20diagram%20clean%20white%20background"
 
-        return {"image_url": final_url, "concept": keyword}
+    #     return {"image_url": final_url, "concept": keyword}
 
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    # except Exception as e:
+    #     raise HTTPException(status_code=500, detail=str(e))
 
 @app.post("/api/translate-image")
 async def translate_image(
     file: UploadFile = File(...), 
     lang: str = Form(...)
 ):
-    """
-    1. Receives an image.
-    2. Sends image + prompt to Gemini Vision.
-    3. Returns the translated text.
-    """
-    try:
-        # Read image file
-        contents = await file.read()
-        image = Image.open(io.BytesIO(contents))
+    print(file)
+    print(lang)
 
-        prompt = f"""
-        Look at this image. It is an educational textbook or worksheet. 
-        1. Identify the text in the image.
-        2. Translate that text into {lang}.
-        3. Format the output as clean, readable Markdown.
-        4. If there is no text, describe the image in {lang}.
-        """
+    # """
+    # 1. Receives an image.
+    # 2. Sends image + language 
+    # 3. Returns the translated text in the image.
+    # """
+    # try:
+    #     # Read image file
+    #     contents = await file.read()
+    #     image = Image.open(io.BytesIO(contents))
 
-        response = model.generate_content([prompt, image])
+    #     prompt = f"""
+    #     Look at this image. 
+    #     1. Identify the text in the image.
+    #     2. Translate that text into {lang}, keeping everything else the same.
+    #     """
+
+    #     response = model.generate_content([prompt, image])
         
-        return {"translated_text": response.text}
+    #     return {"translated_text": response.text}
 
-    except Exception as e:
-        print(e)
-        raise HTTPException(status_code=500, detail=str(e))
+    # except Exception as e:
+    #     print(e)
+    #     raise HTTPException(status_code=500, detail=str(e))
 
 if __name__ == "__main__":
     import uvicorn
